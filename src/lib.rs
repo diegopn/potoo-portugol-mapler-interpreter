@@ -180,8 +180,7 @@ pub fn execute_with_options(
 ) -> Result<(), Vec<Diagnostic>> {
     let program = parse_with_options(source, options)?;
     check(&program)?;
-    let statements = program.statements.clone();
     let interpreter =
         interpreter::Interpreter::new(program, io, options).map_err(|error| vec![error])?;
-    interpreter.execute(&statements)
+    interpreter.execute()
 }

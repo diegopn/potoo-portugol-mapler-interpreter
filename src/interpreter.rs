@@ -53,6 +53,7 @@ enum Flow {
 }
 
 pub(crate) struct Interpreter<'a> {
+    program_statements: Vec<Statement>,
     variables: HashMap<String, VariableState>,
     modules: HashMap<String, Vec<Statement>>,
     io: &'a mut dyn RuntimeIo,
@@ -71,6 +72,7 @@ impl<'a> Interpreter<'a> {
         io: &'a mut dyn RuntimeIo,
         options: ExecutionOptions,
     ) -> Result<Self, Diagnostic> {
+        let program_statements = program.statements;
         let mut variables = HashMap::new();
         let mut variable_slots = 0usize;
         for declaration in program.variables {
@@ -129,6 +131,7 @@ impl<'a> Interpreter<'a> {
             .map(|module| (module.name, module.statements))
             .collect();
         Ok(Self {
+            program_statements,
             variables,
             modules,
             io,
@@ -142,9 +145,10 @@ impl<'a> Interpreter<'a> {
         })
     }
 
-    pub(crate) fn execute(mut self, statements: &[Statement]) -> Result<(), Vec<Diagnostic>> {
+    pub(crate) fn execute(mut self) -> Result<(), Vec<Diagnostic>> {
         self.debugging = self.io.is_debugging();
-        match self.statements(statements) {
+        let statements = std::mem::take(&mut self.program_statements);
+        match self.statements(&statements) {
             Ok(Flow::Normal | Flow::Stop) => Ok(()),
             Err(diagnostic) => Err(vec![diagnostic]),
         }

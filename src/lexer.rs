@@ -19,7 +19,7 @@ pub(crate) struct Token {
 
 pub(crate) fn lex(source: &str, max_string_bytes: usize) -> Result<Vec<Token>, Diagnostic> {
     Lexer {
-        characters: source.chars().collect(),
+        source,
         index: 0,
         line: 1,
         column: 1,
@@ -28,15 +28,15 @@ pub(crate) fn lex(source: &str, max_string_bytes: usize) -> Result<Vec<Token>, D
     .lex()
 }
 
-struct Lexer {
-    characters: Vec<char>,
+struct Lexer<'a> {
+    source: &'a str,
     index: usize,
     line: usize,
     column: usize,
     max_string_bytes: usize,
 }
 
-impl Lexer {
+impl Lexer<'_> {
     fn lex(mut self) -> Result<Vec<Token>, Diagnostic> {
         let mut tokens = Vec::new();
         while let Some(character) = self.peek() {
@@ -104,7 +104,7 @@ impl Lexer {
                 self.advance();
             }
         }
-        let text: String = self.characters[start..self.index].iter().collect();
+        let text = &self.source[start..self.index];
         if real {
             let value = text.parse::<f64>().map_err(|_| {
                 Diagnostic::new(
@@ -220,16 +220,16 @@ impl Lexer {
     }
 
     fn peek(&self) -> Option<char> {
-        self.characters.get(self.index).copied()
+        self.source.get(self.index..)?.chars().next()
     }
 
     fn peek_next(&self) -> Option<char> {
-        self.characters.get(self.index + 1).copied()
+        self.source.get(self.index..)?.chars().nth(1)
     }
 
     fn advance(&mut self) -> Option<char> {
         let character = self.peek()?;
-        self.index += 1;
+        self.index += character.len_utf8();
         if character == '\n' {
             self.line += 1;
             self.column = 1;
@@ -237,5 +237,19 @@ impl Lexer {
             self.column += 1;
         }
         Some(character)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lex;
+
+    #[test]
+    fn unicode_source_columns_count_characters() {
+        let tokens = lex("ação 42", 32).expect("the source should tokenize");
+
+        assert_eq!(tokens[0].column, 1);
+        assert_eq!(tokens[1].column, 6);
+        assert_eq!(tokens.last().expect("EOF token should exist").column, 8);
     }
 }
