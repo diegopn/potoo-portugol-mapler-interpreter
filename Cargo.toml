@@ -1,6 +1,6 @@
 [package]
 name = "potoo-mapler-interpreter"
-version = "0.2.0"
+version = "0.3.0"
 description = "Independent Rust interpreter for the Portugol Mapler dialect"
 license = "GPL-3.0-or-later"
 readme = "README.md"
