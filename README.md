@@ -67,24 +67,6 @@ cargo check
 cargo test
 ```
 
-## License
-
-GPL-3.0-or-later. See [LICENSE](LICENSE).
-
-## Support
-
-If this interpreter is useful in your work, you can support its continued development:
-
-<p align="left">
-  <a href="https://github.com/sponsors/diegopn"><img alt="Become a sponsor" src="https://img.shields.io/badge/Become_a_sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
-</p>
-
-## Project policies
-
-- [Code of conduct](CODE_OF_CONDUCT.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
-
 ## Standalone command-line runner
 
 The `potoo-mapler` command runs one source file without Potoo IDE. For example:
@@ -177,6 +159,24 @@ potoo-mapler-interpreter = { git = "https://github.com/diegopn/potoo-portugol-ma
 ```
 
 The library API lets Rust applications provide their own `RuntimeIo` implementation.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+## Support
+
+If this interpreter is useful in your work, you can support its continued development:
+
+<p align="left">
+  <a href="https://github.com/sponsors/diegopn"><img alt="Become a sponsor" src="https://img.shields.io/badge/Become_a_sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
+</p>
+
+## Project policies
+
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security Policy](SECURITY.md)
 
 ## DOI and citation
 
