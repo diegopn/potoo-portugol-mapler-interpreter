@@ -19,7 +19,16 @@
   <img alt="CLI" src="https://img.shields.io/badge/CLI-6A4C93?style=for-the-badge">
 </p>
 
-Originally developed as part of the Potoo IDE project, this interpreter is an independent Rust software package intended to be distributed separately from the IDE. It can be embedded as a library in other Rust projects or run as a standalone command-line tool on Linux, macOS, and Windows.
+Run documented Portugol Mapler algorithms outside the original desktop environment.
+
+**Key features**
+
+- Use documented variable types, vectors, expressions, and logical operations.
+- Write control flow, routines, and modules using Mapler syntax.
+- Read and write values with the documented ler and escrever operations.
+- Run through an independent CLI or embed the Rust library in another application.
+- Use .mapler as this project’s convention; the original IDE documents .txt files.
+
 
 The interpreter supports documented variable types and vectors, `escrever`/`ler`, arithmetic and logical expressions, control flow, and modules. The original Mapler IDE stores source files as `.txt` and defines no official extension; `.mapler` is a Potoo convention based on DesignLiquido’s project, not the original IDE. Syntax and behavior follow Projeto-Mapler’s documentation.
 
@@ -57,24 +66,6 @@ cargo fmt --all -- --check
 cargo check
 cargo test
 ```
-
-## License
-
-GPL-3.0-or-later. See [LICENSE](LICENSE).
-
-## Support
-
-If this interpreter is useful in your work, you can support its continued development:
-
-<p align="left">
-  <a href="https://github.com/sponsors/diegopn"><img alt="Become a sponsor" src="https://img.shields.io/badge/Become_a_sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
-</p>
-
-## Project policies
-
-- [Code of conduct](CODE_OF_CONDUCT.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
 
 ## Standalone command-line runner
 
@@ -168,6 +159,24 @@ potoo-mapler-interpreter = { git = "https://github.com/diegopn/potoo-portugol-ma
 ```
 
 The library API lets Rust applications provide their own `RuntimeIo` implementation.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+## Support
+
+If this interpreter is useful in your work, you can support its continued development:
+
+<p align="left">
+  <a href="https://github.com/sponsors/diegopn"><img alt="Become a sponsor" src="https://img.shields.io/badge/Become_a_sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
+</p>
+
+## Project policies
+
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security Policy](SECURITY.md)
 
 ## DOI and citation
 
