@@ -1,24 +1,39 @@
 use std::{
     fs,
-    io::{self, BufRead, Write},
+    io::{self, BufRead, BufWriter, Write},
     process::ExitCode,
 };
 
 use potoo_mapler_interpreter::RuntimeIo;
 
-struct ConsoleIo;
+struct ConsoleIo {
+    output: BufWriter<io::Stdout>,
+}
+
+impl ConsoleIo {
+    fn new() -> Self {
+        Self {
+            output: BufWriter::new(io::stdout()),
+        }
+    }
+
+    fn flush_output(&mut self) {
+        let _ = self.output.flush();
+    }
+}
 
 impl RuntimeIo for ConsoleIo {
     fn write(&mut self, text: &str) {
-        let _ = io::stdout().write_all(text.as_bytes());
-        let _ = io::stdout().flush();
+        let _ = self.output.write_all(text.as_bytes());
     }
 
     fn read_line(
         &mut self,
         prompt: &potoo_mapler_interpreter::InputPrompt,
     ) -> Result<String, String> {
+        self.flush_output();
         eprint!("{}: ", prompt.variable_name);
+        let _ = io::stderr().flush();
         read_console_line()
     }
 }
@@ -65,7 +80,10 @@ fn main() -> ExitCode {
         }
     };
 
-    match potoo_mapler_interpreter::execute(&source, &mut ConsoleIo) {
+    let mut io = ConsoleIo::new();
+    let result = potoo_mapler_interpreter::execute(&source, &mut io);
+    io.flush_output();
+    match result {
         Ok(_) => ExitCode::SUCCESS,
         Err(diagnostics) => {
             for diagnostic in diagnostics {

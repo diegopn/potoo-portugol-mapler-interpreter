@@ -8,6 +8,9 @@ repository = "https://github.com/diegopn/potoo-portugol-mapler-interpreter"
 edition = "2024"
 rust-version = "1.93"
 
+[profile.release]
+strip = "symbols"
+
 [lib]
 name = "potoo_mapler_interpreter"
 path = "src/lib.rs"
