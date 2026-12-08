@@ -1,0 +1,125 @@
+use super::*;
+use crate::ast::{Expression, Statement};
+
+impl<'a> Interpreter<'a> {
+    pub(super) fn if_statement(
+        &mut self,
+        condition: &Expression,
+        then_branch: &[Statement],
+        else_branch: &[Statement],
+    ) -> Result<Flow, Diagnostic> {
+        match self.logical_condition(condition)? {
+            true => self.statements(then_branch),
+            false => self.statements(else_branch),
+        }
+    }
+
+    pub(super) fn while_statement(
+        &mut self,
+        condition: &Expression,
+        body: &[Statement],
+        statement: &Statement,
+    ) -> Result<Flow, Diagnostic> {
+        loop {
+            if self.loop_tick(statement)? {
+                return Ok(Flow::Stop);
+            }
+            if !self.logical_condition(condition)? {
+                return Ok(Flow::Normal);
+            }
+            if matches!(self.statements(body)?, Flow::Stop) {
+                return Ok(Flow::Stop);
+            }
+        }
+    }
+
+    pub(super) fn repeat_statement(
+        &mut self,
+        condition: &Expression,
+        body: &[Statement],
+        statement: &Statement,
+    ) -> Result<Flow, Diagnostic> {
+        loop {
+            if self.loop_tick(statement)? {
+                return Ok(Flow::Stop);
+            }
+            if matches!(self.statements(body)?, Flow::Stop) {
+                return Ok(Flow::Stop);
+            }
+            // Mapler repeats while the condition after `ate` is true.
+            if !self.logical_condition(condition)? {
+                return Ok(Flow::Normal);
+            }
+        }
+    }
+
+    pub(super) fn for_statement(
+        &mut self,
+        variable: &str,
+        start: &Expression,
+        end: &Expression,
+        step: &Expression,
+        body: &[Statement],
+        statement: &Statement,
+    ) -> Result<Flow, Diagnostic> {
+        let Value::Integer(mut current) = self.expression(start)? else {
+            return Err(runtime_error(
+                start.line,
+                start.column,
+                "o início do 'para' precisa ser inteiro",
+            ));
+        };
+        let Value::Integer(end) = self.expression(end)? else {
+            return Err(runtime_error(
+                end.line,
+                end.column,
+                "o final do 'para' precisa ser inteiro",
+            ));
+        };
+        let Value::Integer(step) = self.expression(step)? else {
+            return Err(runtime_error(
+                step.line,
+                step.column,
+                "o passo do 'para' precisa ser inteiro",
+            ));
+        };
+        if step <= 0 {
+            return Err(runtime_error(
+                statement.line,
+                statement.column,
+                "o passo do 'para' precisa ser positivo",
+            ));
+        }
+        self.assign_named(variable, Value::Integer(current), statement)?;
+        while current <= end {
+            if self.loop_tick(statement)? {
+                return Ok(Flow::Stop);
+            }
+            if matches!(self.statements(body)?, Flow::Stop) {
+                return Ok(Flow::Stop);
+            }
+            current = current.checked_add(step).ok_or_else(|| {
+                runtime_error(
+                    statement.line,
+                    statement.column,
+                    "a variável de controle do 'para' excedeu o intervalo inteiro",
+                )
+            })?;
+            if current <= end {
+                self.assign_named(variable, Value::Integer(current), statement)?;
+            }
+        }
+        Ok(Flow::Normal)
+    }
+
+    fn logical_condition(&mut self, expression: &Expression) -> Result<bool, Diagnostic> {
+        match self.expression(expression)? {
+            Value::Logical(value) => Ok(value),
+            _ => Err(runtime_error(
+                expression.line,
+                expression.column,
+                "a condição precisa ser lógica",
+            )),
+        }
+    }
+}

@@ -1,10 +1,13 @@
 //! Rust interpreter for the documented Portugol Mapler dialect.
 
-pub mod ast;
-mod checker;
-mod interpreter;
-mod lexer;
-mod parser;
+mod analysis;
+mod runtime;
+mod syntax;
+
+pub(crate) use analysis::checker;
+pub(crate) use runtime::interpreter;
+pub use syntax::ast;
+pub(crate) use syntax::{lexer, parser};
 
 use std::fmt;
 

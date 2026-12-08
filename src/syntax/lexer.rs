@@ -40,6 +40,10 @@ impl Lexer<'_> {
     fn lex(mut self) -> Result<Vec<Token>, Diagnostic> {
         let mut tokens = Vec::new();
         while let Some(character) = self.peek() {
+            if matches!(character, ' ' | '\t') {
+                self.skip_horizontal_whitespace();
+                continue;
+            }
             if character.is_whitespace() {
                 self.advance();
                 continue;
@@ -217,6 +221,16 @@ impl Lexer<'_> {
             }
         };
         Ok(TokenKind::Symbol(token))
+    }
+
+    fn skip_horizontal_whitespace(&mut self) {
+        let remaining = &self.source[self.index..];
+        let skipped = remaining
+            .bytes()
+            .take_while(|byte| matches!(byte, b' ' | b'\t'))
+            .count();
+        self.index += skipped;
+        self.column += skipped;
     }
 
     fn peek(&self) -> Option<char> {
