@@ -20,10 +20,12 @@ impl<'a> Interpreter<'a> {
         body: &[Statement],
         statement: &Statement,
     ) -> Result<Flow, Diagnostic> {
+        let mut revisiting = false;
         loop {
-            if self.loop_tick(statement)? {
+            if self.loop_tick(statement, revisiting)? {
                 return Ok(Flow::Stop);
             }
+            revisiting = true;
             if !self.logical_condition(condition)? {
                 return Ok(Flow::Normal);
             }
@@ -39,10 +41,12 @@ impl<'a> Interpreter<'a> {
         body: &[Statement],
         statement: &Statement,
     ) -> Result<Flow, Diagnostic> {
+        let mut revisiting = false;
         loop {
-            if self.loop_tick(statement)? {
+            if self.loop_tick(statement, revisiting)? {
                 return Ok(Flow::Stop);
             }
+            revisiting = true;
             if matches!(self.statements(body)?, Flow::Stop) {
                 return Ok(Flow::Stop);
             }
@@ -91,10 +95,12 @@ impl<'a> Interpreter<'a> {
             ));
         }
         self.assign_named(variable, Value::Integer(current), statement)?;
+        let mut revisiting = false;
         while current <= end {
-            if self.loop_tick(statement)? {
+            if self.loop_tick(statement, revisiting)? {
                 return Ok(Flow::Stop);
             }
+            revisiting = true;
             if matches!(self.statements(body)?, Flow::Stop) {
                 return Ok(Flow::Stop);
             }

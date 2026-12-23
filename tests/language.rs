@@ -258,3 +258,122 @@ fn debugger_receives_statement_snapshots_and_step_actions() {
     assert_eq!(io.events[1].location.line, 5);
     assert_eq!(io.events[1].pause_reason, Some(PauseReason::Step));
 }
+
+#[test]
+fn debugger_preserves_global_values_and_locations_across_module_calls() {
+    let source = "variaveis\n x: inteiro;\n i: inteiro;\n atualizar: modulo;\ninicio\n x <- 0;\n para i de 1 ate 2 passo 1 faca\n  atualizar;\n fim para;\n escrever x;\nfim.\nmodulo atualizar;\n x <- x + i;\nfim modulo;";
+    let mut normal = TestIo::default();
+    execute(source, &mut normal).unwrap();
+    let mut debug = DebugIo {
+        actions: std::iter::repeat_n(ControlAction::Step, 32).collect(),
+        ..DebugIo::default()
+    };
+    execute(source, &mut debug).unwrap();
+    assert_eq!(normal.output, "3\n");
+    assert_eq!(debug.output, normal.output);
+    let value = |event: &ExecutionEvent, name: &str| {
+        event
+            .variables
+            .iter()
+            .find(|variable| variable.name == name)
+            .unwrap()
+            .value
+            .clone()
+    };
+    let calls: Vec<_> = debug
+        .events
+        .iter()
+        .filter(|event| event.location.line == 13)
+        .collect();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(
+        (value(calls[0], "x"), value(calls[0], "i")),
+        ("0".into(), "1".into())
+    );
+    assert_eq!(
+        (value(calls[1], "x"), value(calls[1], "i")),
+        ("1".into(), "2".into())
+    );
+    let after = debug
+        .events
+        .iter()
+        .find(|event| event.location.line == 10)
+        .unwrap();
+    assert_eq!(value(after, "x"), "3");
+    assert_eq!(after.location.column, 2);
+}
+
+#[derive(Default)]
+struct StopPollingIo {
+    polls: usize,
+    events: usize,
+    debugging: bool,
+}
+
+impl RuntimeIo for StopPollingIo {
+    fn write(&mut self, _: &str) {}
+    fn read_line(&mut self, _: &InputPrompt) -> Result<String, String> {
+        Err("unexpected input".into())
+    }
+    fn should_stop(&mut self) -> bool {
+        self.polls += 1;
+        self.polls >= 8
+    }
+    fn is_debugging(&self) -> bool {
+        self.debugging
+    }
+    fn on_execution_event(&mut self, _: &ExecutionEvent) -> Result<ControlAction, String> {
+        self.events += 1;
+        Ok(ControlAction::Step)
+    }
+}
+
+#[test]
+fn stops_empty_loops_without_io_and_keeps_stepping() {
+    for source in [
+        "variaveis inicio enquanto verdadeiro faca fim enquanto; fim",
+        "variaveis inicio repita ate (verdadeiro); fim",
+        "variaveis i: inteiro; inicio para i de 1 ate 100 passo 1 faca fim para; fim",
+    ] {
+        for debugging in [false, true] {
+            let mut io = StopPollingIo {
+                debugging,
+                ..StopPollingIo::default()
+            };
+            execute(source, &mut io).unwrap();
+            assert_eq!(io.polls, 8);
+            if debugging {
+                assert!(io.events > 1, "loop must offer subsequent steps: {source}");
+            } else {
+                assert_eq!(io.events, 0);
+            }
+        }
+    }
+}
+
+#[test]
+fn debugger_can_stop_on_a_loop_revisit_without_output() {
+    let mut io = DebugIo {
+        actions: [
+            ControlAction::Step,
+            ControlAction::Step,
+            ControlAction::Stop,
+        ]
+        .into(),
+        ..DebugIo::default()
+    };
+    execute(
+        "variaveis inicio enquanto verdadeiro faca fim enquanto; fim",
+        &mut io,
+    )
+    .unwrap();
+    assert_eq!(io.events.len(), 3);
+    assert!(
+        io.events
+            .iter()
+            .all(|event| event.location == io.events[0].location)
+    );
+    assert_eq!(io.events[0].pause_reason, Some(PauseReason::Debug));
+    assert_eq!(io.events[1].pause_reason, Some(PauseReason::Step));
+    assert!(io.output.is_empty());
+}
