@@ -104,13 +104,22 @@ impl<'a> Interpreter<'a> {
             if matches!(self.statements(body)?, Flow::Stop) {
                 return Ok(Flow::Stop);
             }
-            current = current.checked_add(step).ok_or_else(|| {
-                runtime_error(
+            let Some(Value::Integer(control)) = self
+                .variables
+                .get(variable)
+                .and_then(|state| state.values.first())
+                .and_then(Option::as_ref)
+            else {
+                return Err(runtime_error(
                     statement.line,
                     statement.column,
-                    "a variável de controle do 'para' excedeu o intervalo inteiro",
-                )
-            })?;
+                    "a variável de controle do 'para' precisa ser inteira",
+                ));
+            };
+            let Some(next) = control.checked_add(step) else {
+                break;
+            };
+            current = next;
             if current <= end {
                 self.assign_named(variable, Value::Integer(current), statement)?;
             }

@@ -4,6 +4,7 @@ use crate::{Diagnostic, DiagnosticKind};
 pub(crate) enum TokenKind {
     Word(String),
     Integer(i64),
+    IntegerMinMagnitude,
     Real(f64),
     String(String),
     Symbol(&'static str),
@@ -128,6 +129,9 @@ impl Lexer<'_> {
             }
             Ok(TokenKind::Real(value))
         } else {
+            if text == "9223372036854775808" {
+                return Ok(TokenKind::IntegerMinMagnitude);
+            }
             text.parse::<i64>().map(TokenKind::Integer).map_err(|_| {
                 Diagnostic::new(
                     DiagnosticKind::Lexical,
@@ -183,6 +187,10 @@ impl Lexer<'_> {
             ('<', Some('-')) => {
                 self.advance();
                 "<-"
+            }
+            ('<', Some('>')) => {
+                self.advance();
+                "<>"
             }
             ('<', Some('=')) => {
                 self.advance();

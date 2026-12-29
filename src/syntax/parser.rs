@@ -15,6 +15,8 @@ pub(crate) fn parse(
         tokens,
         index: 0,
         max_depth,
+        expression_nesting: 0,
+        expression_operations: 0,
     }
     .program()
     .map_err(|diagnostic| vec![diagnostic])
@@ -24,6 +26,8 @@ struct Parser {
     tokens: Vec<Token>,
     index: usize,
     max_depth: usize,
+    expression_nesting: usize,
+    expression_operations: usize,
 }
 
 impl Parser {
@@ -283,7 +287,17 @@ impl Parser {
     }
 
     fn expression(&mut self, minimum: u8, depth: usize) -> Result<Expression, Diagnostic> {
-        if depth > self.max_depth {
+        if self.expression_nesting == 0 {
+            self.expression_operations = 0;
+        }
+        self.expression_nesting += 1;
+        let result = self.expression_inner(minimum, depth);
+        self.expression_nesting -= 1;
+        result
+    }
+
+    fn expression_inner(&mut self, minimum: u8, depth: usize) -> Result<Expression, Diagnostic> {
+        if depth > self.max_depth.min(128) {
             return Err(self.error("expressão aninhada excede o limite de análise"));
         }
         let token = self.current().clone();
@@ -334,6 +348,14 @@ impl Parser {
             }
             TokenKind::Symbol("-") => {
                 self.advance();
+                if self.current().kind == TokenKind::IntegerMinMagnitude {
+                    self.advance();
+                    return Ok(Expression {
+                        kind: ExpressionKind::Integer(i64::MIN),
+                        line: token.line,
+                        column: token.column,
+                    });
+                }
                 let operand = self.expression(6, depth + 1)?;
                 Expression {
                     kind: ExpressionKind::Unary {
@@ -381,6 +403,10 @@ impl Parser {
             if precedence < minimum {
                 break;
             }
+            if self.expression_operations >= self.max_depth.min(128) {
+                return Err(self.error("expressão excede o limite de operações"));
+            }
+            self.expression_operations += 1;
             self.advance();
             let right = self.expression(precedence + 1, depth + 1)?;
             left = Expression {
@@ -401,6 +427,7 @@ impl Parser {
             TokenKind::Word(word) if word == "ou" => (word.as_str(), 1),
             TokenKind::Word(word) if word == "e" => (word.as_str(), 2),
             TokenKind::Symbol("=") => ("=", 3),
+            TokenKind::Symbol("<>") => ("<>", 3),
             TokenKind::Symbol("<") => ("<", 3),
             TokenKind::Symbol("<=") => ("<=", 3),
             TokenKind::Symbol(">") => (">", 3),

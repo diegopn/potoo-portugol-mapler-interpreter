@@ -377,3 +377,49 @@ fn debugger_can_stop_on_a_loop_revisit_without_output() {
     assert_eq!(io.events[1].pause_reason, Some(PauseReason::Step));
     assert!(io.output.is_empty());
 }
+
+#[test]
+fn rejects_long_flat_expressions_before_building_a_deep_tree() {
+    let source = format!("variaveis inicio escrever 1{}; fim", " + 1".repeat(20_000));
+    assert!(execute(&source, &mut TestIo::default()).is_err());
+}
+
+#[test]
+fn integer_boundaries_are_checked() {
+    let mut io = TestIo::default();
+    execute(
+        "variaveis inicio escrever -9223372036854775808; escrever 9223372036854775807; fim",
+        &mut io,
+    )
+    .unwrap();
+    assert_eq!(io.output, "-9223372036854775808\n9223372036854775807\n");
+    for literal in ["9223372036854775808", "-9223372036854775809"] {
+        let source = format!("variaveis inicio escrever {literal}; fim");
+        assert!(execute(&source, &mut TestIo::default()).is_err());
+    }
+}
+
+#[test]
+fn vector_bounds_require_unsigned_literals() {
+    for bounds in ["-1..1", "0..-1", "-3..-1", "+1..3", "1..+3"] {
+        let source = format!("variaveis v: vetor [{bounds}] de inteiro; inicio fim");
+        let errors = execute(&source, &mut TestIo::default()).unwrap_err();
+        assert_eq!(errors[0].kind, DiagnosticKind::Syntax, "{bounds}");
+    }
+
+    let mut io = TestIo::default();
+    execute(
+        "variaveis v: vetor [0..0] de inteiro; inicio v[0] <- -1; escrever v[0]; fim",
+        &mut io,
+    )
+    .unwrap();
+    assert_eq!(io.output, "-1\n");
+
+    let errors = execute(
+        "variaveis v: vetor [1..3] de inteiro; inicio escrever v[-1]; fim",
+        &mut io,
+    )
+    .unwrap_err();
+    assert_eq!(errors[0].kind, DiagnosticKind::Runtime);
+    assert!(errors[0].message.contains("índice fora dos limites"));
+}

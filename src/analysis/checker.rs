@@ -327,9 +327,22 @@ impl Checker<'_> {
                     Integer
                 })
             }
-            "=" if left == Type::Chain && right == Type::Chain => Some(Logical),
+            "=" | "<>"
+                if left == right
+                    && matches!(left, Type::Chain | Type::Character | Type::Logical) =>
+            {
+                Some(Logical)
+            }
+            "=" | "<>"
+                if matches!(
+                    (left, right),
+                    (Type::Character, Type::Chain) | (Type::Chain, Type::Character)
+                ) =>
+            {
+                Some(Logical)
+            }
             "e" | "ou" if left == Logical && right == Logical => Some(Logical),
-            "=" if numeric(left) && numeric(right) => Some(Logical),
+            "=" | "<>" if numeric(left) && numeric(right) => Some(Logical),
             "<" | "<=" | ">" | ">=" if numeric(left) && numeric(right) => Some(Logical),
             "+" | "-" | "*" | "/" => {
                 self.error(
