@@ -29,10 +29,6 @@ jobs:
             target: x86_64-unknown-linux-gnu
           - runner: windows-2025
             target: x86_64-pc-windows-msvc
-          - runner: macos-15-intel
-            target: x86_64-apple-darwin
-          - runner: macos-15
-            target: aarch64-apple-darwin
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -104,7 +100,7 @@ jobs:
           tag="${GITHUB_REF_NAME}"
           cd release-assets
           archives=()
-          for target in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc x86_64-apple-darwin aarch64-apple-darwin; do
+          for target in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc; do
             case "$target" in
               *windows*) extension=zip ;;
               *) extension=tar.gz ;;
@@ -120,7 +116,7 @@ jobs:
             archives+=("$archive")
           done
           sha256sum "${archives[@]}" > SHA256SUMS
-          notes="Release $tag for the documented Portugol Mapler interpreter and standalone CLI. Native builds for Linux x86_64 GNU, Windows x86_64 MSVC, Intel macOS x86_64, and Apple silicon arm64 macOS. Each archive contains the executable and LICENSE. The CLI runs one source file with standard input/output and continues through debugger events without an interactive debugger. See README.md for installation and supported syntax; verify archive provenance and checksums before installation. GitHub source snapshots are separate from these binary packages."
+          notes="Release $tag for the documented Portugol Mapler interpreter and standalone CLI. Native builds for Linux x86_64 GNU, Windows x86_64 MSVC. Each archive contains the executable and LICENSE. The CLI runs one source file with standard input/output and continues through debugger events without an interactive debugger. See README.md for installation and supported syntax; verify archive provenance and checksums before installation. GitHub source snapshots are separate from these binary packages."
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${archives[@]}" SHA256SUMS \
               --repo "$GITHUB_REPOSITORY" \
