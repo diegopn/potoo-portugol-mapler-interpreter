@@ -423,3 +423,42 @@ fn vector_bounds_require_unsigned_literals() {
     assert_eq!(errors[0].kind, DiagnosticKind::Runtime);
     assert!(errors[0].message.contains("índice fora dos limites"));
 }
+
+#[test]
+fn integer_division_truncates_toward_zero() {
+    let mut io = TestIo::default();
+    execute(
+        "variaveis inicio escrever 5 / 2; escrever -5 / 2; escrever -5.0 / 2.0; fim.",
+        &mut io,
+    )
+    .unwrap();
+    assert_eq!(io.output, "2\n-2\n-2.5\n");
+}
+
+#[test]
+fn descending_range_skips_the_body() {
+    let mut io = TestIo::default();
+    execute(
+        "variaveis i: inteiro; inicio para i de 3 ate 1 passo -1 faca escrever i; fim para; escrever 9; fim.",
+        &mut io,
+    )
+    .unwrap();
+    assert_eq!(io.output, "9\n");
+}
+
+#[test]
+fn nonpositive_steps_are_rejected_when_the_range_could_execute() {
+    for step in ["-1", "0"] {
+        let mut io = TestIo::default();
+        let source = format!(
+            "variaveis i: inteiro; inicio para i de 1 ate 3 passo {step} faca escrever i; fim para; fim."
+        );
+        let errors = execute(&source, &mut io).unwrap_err();
+        assert!(
+            errors[0]
+                .message
+                .contains("passo do 'para' precisa ser positivo")
+        );
+        assert!(io.output.is_empty());
+    }
+}

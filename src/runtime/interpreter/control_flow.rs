@@ -87,7 +87,7 @@ impl<'a> Interpreter<'a> {
                 "o passo do 'para' precisa ser inteiro",
             ));
         };
-        if step <= 0 {
+        if step == 0 || (step < 0 && current <= end) {
             return Err(runtime_error(
                 statement.line,
                 statement.column,
