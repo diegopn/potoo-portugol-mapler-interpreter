@@ -24,7 +24,8 @@ pub use index_analysis::{ConstantIndexViolation, constant_index_violations};
 pub(crate) use runtime::interpreter;
 pub use syntax::ast;
 pub use syntax::parser::{
-    EditorCall, EditorExpression, LANGUAGE_KEYWORDS, editor_expression, editor_output_line_break, inspect_call,
+    EditorCall, EditorExpression, LANGUAGE_KEYWORDS, editor_expression, editor_output_line_break,
+    inspect_call,
 };
 pub(crate) use syntax::{lexer, parser};
 
