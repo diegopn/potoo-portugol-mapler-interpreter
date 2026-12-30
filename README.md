@@ -40,14 +40,6 @@ The interpreter supports documented variable types and vectors, `escrever`/`ler`
 
 These are the original language references for compatibility work. This repository provides an independent Rust implementation.
 
-## Original language references
-
-- [Mapler user manual](https://portugol.sourceforge.io/manuais.html)
-- [Projeto-Mapler syntax reference](https://github.com/Projeto-Mapler/portugol)
-- [Mapler examples](https://portugol.sourceforge.io/exemplos/)
-
-These are the original language references for compatibility work. This repository provides an independent Rust implementation.
-
 ## Source example
 
 ```mapler
@@ -80,6 +72,14 @@ The terminal runner provides standard input/output and continues through debugge
 ## Install a prebuilt runner
 
 The v0.3.0 release provides native CLI packages for Linux x86_64 GNU, Windows x86_64 MSVC, Intel macOS x86_64, and Apple silicon macOS arm64. Download your system's archive and `SHA256SUMS` from the [latest GitHub release](https://github.com/diegopn/potoo-portugol-mapler-interpreter/releases/latest), then run the matching commands below from the folder containing both files. Each archive contains `potoo-mapler` (or `potoo-mapler.exe` on Windows) and the repository license. The package does not include a sample file; save the source example above as `example.mapler` or use your own file.
+
+For releases built with provenance attestations, verify the downloaded archive before extracting it. Install a current GitHub CLI and replace ARCHIVE and TAG with the archive filename and release tag:
+
+```sh
+gh attestation verify ARCHIVE --repo diegopn/potoo-portugol-mapler-interpreter --signer-workflow diegopn/potoo-portugol-mapler-interpreter/.github/workflows/release.yml --source-ref refs/tags/TAG
+```
+
+If you have an independently trusted commit SHA, add `--source-digest COMMIT` to verify the source commit. The v0.3.0 examples below predate these attestations. Their checksums detect corruption when the checksum file is trusted, but do not authenticate the publisher.
 
 ### Linux x86_64 GNU
 
@@ -153,9 +153,11 @@ cargo install --git https://github.com/diegopn/potoo-portugol-mapler-interpreter
 
 ## Use as a Rust library
 
+The following revision identifies the development version.
+
 ```toml
 [dependencies]
-potoo-mapler-interpreter = { git = "https://github.com/diegopn/potoo-portugol-mapler-interpreter.git", rev = "147b5b88bd4aa8833bc7966e048d6f835fc3c7ce" }
+potoo-mapler-interpreter = { git = "https://github.com/diegopn/potoo-portugol-mapler-interpreter.git", rev = "4de103e9aeb46b944e56dcc8631e1faa98dc65b2" }
 ```
 
 The library API lets Rust applications provide their own `RuntimeIo` implementation.

@@ -133,11 +133,9 @@ impl Checker<'_> {
                             declaration.column,
                             "a variável de controle do 'para' precisa ser inteira",
                         ),
-                        None => self.error(
-                            statement.line,
-                            statement.column,
-                            &format!("a variável '{variable}' não foi declarada"),
-                        ),
+                        None => {
+                            self.undeclared_variable(statement.line, statement.column, variable)
+                        }
                     }
                     for bound in [start, end, step] {
                         self.require_type(
@@ -150,11 +148,7 @@ impl Checker<'_> {
                 }
                 StatementKind::CallModule(name) => {
                     if !self.module_declarations.contains(name.as_str()) {
-                        self.error(
-                            statement.line,
-                            statement.column,
-                            &format!("o módulo '{name}' não foi declarado"),
-                        );
+                        self.undeclared_module(statement.line, statement.column, name);
                     }
                 }
             }
@@ -174,11 +168,7 @@ impl Checker<'_> {
                     None
                 }
                 None => {
-                    self.error(
-                        target.line,
-                        target.column,
-                        &format!("a variável '{name}' não foi declarada"),
-                    );
+                    self.undeclared_variable(target.line, target.column, name);
                     None
                 }
             },
@@ -201,11 +191,7 @@ impl Checker<'_> {
                         None
                     }
                     None => {
-                        self.error(
-                            target.line,
-                            target.column,
-                            &format!("a variável '{name}' não foi declarada"),
-                        );
+                        self.undeclared_variable(target.line, target.column, name);
                         None
                     }
                 }
@@ -234,11 +220,7 @@ impl Checker<'_> {
                     None
                 }
                 None => {
-                    self.error(
-                        expression.line,
-                        expression.column,
-                        &format!("a variável '{name}' não foi declarada"),
-                    );
+                    self.undeclared_variable(expression.line, expression.column, name);
                     None
                 }
             },
@@ -261,11 +243,7 @@ impl Checker<'_> {
                         None
                     }
                     None => {
-                        self.error(
-                            expression.line,
-                            expression.column,
-                            &format!("a variável '{name}' não foi declarada"),
-                        );
+                        self.undeclared_variable(expression.line, expression.column, name);
                         None
                     }
                 }
@@ -327,9 +305,22 @@ impl Checker<'_> {
                     Integer
                 })
             }
-            "=" if left == Type::Chain && right == Type::Chain => Some(Logical),
+            "=" | "<>"
+                if left == right
+                    && matches!(left, Type::Chain | Type::Character | Type::Logical) =>
+            {
+                Some(Logical)
+            }
+            "=" | "<>"
+                if matches!(
+                    (left, right),
+                    (Type::Character, Type::Chain) | (Type::Chain, Type::Character)
+                ) =>
+            {
+                Some(Logical)
+            }
             "e" | "ou" if left == Logical && right == Logical => Some(Logical),
-            "=" if numeric(left) && numeric(right) => Some(Logical),
+            "=" | "<>" if numeric(left) && numeric(right) => Some(Logical),
             "<" | "<=" | ">" | ">=" if numeric(left) && numeric(right) => Some(Logical),
             "+" | "-" | "*" | "/" => {
                 self.error(
@@ -381,8 +372,36 @@ impl Checker<'_> {
                 && matches!(&expression.kind, ExpressionKind::String(text) if text.chars().count() == 1))
     }
 
+    fn undeclared_variable(&mut self, line: usize, column: usize, name: &str) {
+        let suggestion = unique_case_match(self.variables.keys().copied(), name);
+        let message = match suggestion {
+            Some(declared) => format!(
+                "a variável '{name}' não foi declarada. Use '{declared}', respeitando maiúsculas e minúsculas"
+            ),
+            None => format!("a variável '{name}' não foi declarada"),
+        };
+        self.error(line, column, &message);
+    }
+
+    fn undeclared_module(&mut self, line: usize, column: usize, name: &str) {
+        let suggestion = unique_case_match(self.module_declarations.iter().copied(), name);
+        let message = match suggestion {
+            Some(declared) => format!(
+                "o módulo '{name}' não foi declarado. Use '{declared}', respeitando maiúsculas e minúsculas"
+            ),
+            None => format!("o módulo '{name}' não foi declarado"),
+        };
+        self.error(line, column, &message);
+    }
+
     fn error(&mut self, line: usize, column: usize, message: &str) {
         self.diagnostics
             .push(Diagnostic::new(DiagnosticKind::Type, message, line, column));
     }
+}
+
+fn unique_case_match<'a>(names: impl Iterator<Item = &'a str>, name: &str) -> Option<&'a str> {
+    let mut matches = names.filter(|candidate| candidate.eq_ignore_ascii_case(name));
+    let candidate = matches.next()?;
+    matches.next().is_none().then_some(candidate)
 }

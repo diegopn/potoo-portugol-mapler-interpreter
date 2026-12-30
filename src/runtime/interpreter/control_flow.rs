@@ -20,10 +20,12 @@ impl<'a> Interpreter<'a> {
         body: &[Statement],
         statement: &Statement,
     ) -> Result<Flow, Diagnostic> {
+        let mut revisiting = false;
         loop {
-            if self.loop_tick(statement)? {
+            if self.loop_tick(statement, revisiting)? {
                 return Ok(Flow::Stop);
             }
+            revisiting = true;
             if !self.logical_condition(condition)? {
                 return Ok(Flow::Normal);
             }
@@ -39,10 +41,12 @@ impl<'a> Interpreter<'a> {
         body: &[Statement],
         statement: &Statement,
     ) -> Result<Flow, Diagnostic> {
+        let mut revisiting = false;
         loop {
-            if self.loop_tick(statement)? {
+            if self.loop_tick(statement, revisiting)? {
                 return Ok(Flow::Stop);
             }
+            revisiting = true;
             if matches!(self.statements(body)?, Flow::Stop) {
                 return Ok(Flow::Stop);
             }
@@ -83,7 +87,7 @@ impl<'a> Interpreter<'a> {
                 "o passo do 'para' precisa ser inteiro",
             ));
         };
-        if step <= 0 {
+        if step == 0 || (step < 0 && current <= end) {
             return Err(runtime_error(
                 statement.line,
                 statement.column,
@@ -91,20 +95,31 @@ impl<'a> Interpreter<'a> {
             ));
         }
         self.assign_named(variable, Value::Integer(current), statement)?;
+        let mut revisiting = false;
         while current <= end {
-            if self.loop_tick(statement)? {
+            if self.loop_tick(statement, revisiting)? {
                 return Ok(Flow::Stop);
             }
+            revisiting = true;
             if matches!(self.statements(body)?, Flow::Stop) {
                 return Ok(Flow::Stop);
             }
-            current = current.checked_add(step).ok_or_else(|| {
-                runtime_error(
+            let Some(Value::Integer(control)) = self
+                .variables
+                .get(variable)
+                .and_then(|state| state.values.first())
+                .and_then(Option::as_ref)
+            else {
+                return Err(runtime_error(
                     statement.line,
                     statement.column,
-                    "a variável de controle do 'para' excedeu o intervalo inteiro",
-                )
-            })?;
+                    "a variável de controle do 'para' precisa ser inteira",
+                ));
+            };
+            let Some(next) = control.checked_add(step) else {
+                break;
+            };
+            current = next;
             if current <= end {
                 self.assign_named(variable, Value::Integer(current), statement)?;
             }

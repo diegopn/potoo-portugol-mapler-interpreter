@@ -4,6 +4,7 @@ use crate::{Diagnostic, DiagnosticKind};
 pub(crate) enum TokenKind {
     Word(String),
     Integer(i64),
+    IntegerMinMagnitude,
     Real(f64),
     String(String),
     Symbol(&'static str),
@@ -15,6 +16,8 @@ pub(crate) struct Token {
     pub kind: TokenKind,
     pub line: usize,
     pub column: usize,
+    pub start: usize,
+    pub end: usize,
 }
 
 pub(crate) fn lex(source: &str, max_string_bytes: usize) -> Result<Vec<Token>, Diagnostic> {
@@ -24,6 +27,8 @@ pub(crate) fn lex(source: &str, max_string_bytes: usize) -> Result<Vec<Token>, D
         line: 1,
         column: 1,
         max_string_bytes,
+        regions: None,
+        cancelled: None,
     }
     .lex()
 }
@@ -34,12 +39,74 @@ struct Lexer<'a> {
     line: usize,
     column: usize,
     max_string_bytes: usize,
+    regions: Option<crate::editor::EditorRegions<'a>>,
+    cancelled: Option<&'a dyn Fn() -> bool>,
+}
+
+pub(crate) fn editor_regions(
+    source: &str,
+    cancelled: &dyn Fn() -> bool,
+) -> Option<Vec<crate::SourceRegion>> {
+    let mut lexer = Lexer {
+        source,
+        index: 0,
+        line: 1,
+        column: 1,
+        max_string_bytes: usize::MAX,
+        regions: Some(crate::editor::EditorRegions::new(cancelled)),
+        cancelled: None,
+    };
+    while lexer.peek().is_some() && !lexer.cancelled() {
+        let before = lexer.index;
+        if lexer.lex().is_ok() {
+            break;
+        }
+        if lexer.index == before && lexer.peek().is_some() {
+            lexer.advance();
+        }
+    }
+    lexer.regions?.finish(source)
+}
+
+pub(crate) fn editor_tokens(source: &str, cancelled: &dyn Fn() -> bool) -> Option<Vec<Token>> {
+    let mut lexer = Lexer {
+        source,
+        index: 0,
+        line: 1,
+        column: 1,
+        max_string_bytes: usize::MAX,
+        regions: None,
+        cancelled: Some(cancelled),
+    };
+    let tokens = lexer.lex_recover(true).ok()?;
+    (!cancelled()).then_some(tokens)
 }
 
 impl Lexer<'_> {
-    fn lex(mut self) -> Result<Vec<Token>, Diagnostic> {
+    fn cancelled(&self) -> bool {
+        self.cancelled.is_some_and(|cancelled| cancelled())
+            || self
+                .regions
+                .as_ref()
+                .is_some_and(|regions| regions.cancelled())
+    }
+
+    fn record_region(&mut self, start: usize, literal: bool, closed: bool) {
+        if let Some(regions) = &mut self.regions {
+            regions.record(start, self.index, literal, closed);
+        }
+    }
+
+    fn lex(&mut self) -> Result<Vec<Token>, Diagnostic> {
+        self.lex_recover(false)
+    }
+
+    fn lex_recover(&mut self, recover: bool) -> Result<Vec<Token>, Diagnostic> {
         let mut tokens = Vec::new();
         while let Some(character) = self.peek() {
+            if self.cancelled() {
+                break;
+            }
             if matches!(character, ' ' | '\t') {
                 self.skip_horizontal_whitespace();
                 continue;
@@ -49,38 +116,57 @@ impl Lexer<'_> {
                 continue;
             }
             if character == '/' && self.peek_next() == Some('/') {
-                while !matches!(self.peek(), None | Some('\n')) {
+                let start = self.index;
+                while !matches!(self.peek(), None | Some('\n')) && !self.cancelled() {
                     self.advance();
                 }
+                self.record_region(start, false, false);
                 continue;
             }
 
             let line = self.line;
             let column = self.column;
+            let start = self.index;
             let kind = if character.is_alphabetic() || character == '_' {
-                self.word()
+                Ok(self.word())
             } else if character.is_ascii_digit() {
-                self.number(line, column)?
+                self.number(line, column)
             } else if character == '"' {
-                self.string(line, column)?
+                let result = self.string(line, column);
+                self.record_region(start, true, result.is_ok());
+                result
             } else {
-                self.symbol(line, column)?
+                self.symbol(line, column)
             };
-            tokens.push(Token { kind, line, column });
+            let kind = match kind {
+                Ok(kind) => kind,
+                Err(_) if recover => continue,
+                Err(error) => return Err(error),
+            };
+            tokens.push(Token {
+                kind,
+                line,
+                column,
+                start,
+                end: self.index,
+            });
         }
         tokens.push(Token {
             kind: TokenKind::End,
             line: self.line,
             column: self.column,
+            start: self.index,
+            end: self.index,
         });
         Ok(tokens)
     }
 
     fn word(&mut self) -> TokenKind {
         let mut word = String::new();
-        while self
-            .peek()
-            .is_some_and(|character| character.is_alphanumeric() || character == '_')
+        while !self.cancelled()
+            && self
+                .peek()
+                .is_some_and(|character| character.is_alphanumeric() || character == '_')
         {
             word.push(self.advance().unwrap_or_default());
         }
@@ -89,9 +175,10 @@ impl Lexer<'_> {
 
     fn number(&mut self, line: usize, column: usize) -> Result<TokenKind, Diagnostic> {
         let start = self.index;
-        while self
-            .peek()
-            .is_some_and(|character| character.is_ascii_digit())
+        while !self.cancelled()
+            && self
+                .peek()
+                .is_some_and(|character| character.is_ascii_digit())
         {
             self.advance();
         }
@@ -101,9 +188,10 @@ impl Lexer<'_> {
                 .is_some_and(|character| character.is_ascii_digit());
         if real {
             self.advance();
-            while self
-                .peek()
-                .is_some_and(|character| character.is_ascii_digit())
+            while !self.cancelled()
+                && self
+                    .peek()
+                    .is_some_and(|character| character.is_ascii_digit())
             {
                 self.advance();
             }
@@ -128,6 +216,9 @@ impl Lexer<'_> {
             }
             Ok(TokenKind::Real(value))
         } else {
+            if text == "9223372036854775808" {
+                return Ok(TokenKind::IntegerMinMagnitude);
+            }
             text.parse::<i64>().map(TokenKind::Integer).map_err(|_| {
                 Diagnostic::new(
                     DiagnosticKind::Lexical,
@@ -143,6 +234,14 @@ impl Lexer<'_> {
         self.advance();
         let mut value = String::new();
         loop {
+            if self.cancelled() {
+                return Err(Diagnostic::new(
+                    DiagnosticKind::Lexical,
+                    "análise cancelada",
+                    line,
+                    column,
+                ));
+            }
             match self.peek() {
                 Some('"') => {
                     self.advance();
@@ -183,6 +282,10 @@ impl Lexer<'_> {
             ('<', Some('-')) => {
                 self.advance();
                 "<-"
+            }
+            ('<', Some('>')) => {
+                self.advance();
+                "<>"
             }
             ('<', Some('=')) => {
                 self.advance();

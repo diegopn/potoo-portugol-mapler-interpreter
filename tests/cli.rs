@@ -127,3 +127,40 @@ fn flushes_displayed_output_before_waiting_for_input() {
     assert_eq!(remainder, b"42\n");
     reader.join().expect("stdout reader should finish");
 }
+
+#[test]
+fn handles_inequality_and_last_integer_iteration() {
+    let output = run(
+        "variaveis i: inteiro; inicio escrever 1 <> 2; para i de 9223372036854775807 ate 9223372036854775807 passo 1 faca escrever i; fim para; fim",
+        "",
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("9223372036854775807"));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn reports_output_failures() {
+    let unique = NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!(
+        "potoo-mapler-full-{}-{unique}.mapler",
+        std::process::id()
+    ));
+    fs::write(&path, r#"variaveis inicio escrever "abc"; fim"#).unwrap();
+    let full = fs::OpenOptions::new()
+        .write(true)
+        .open("/dev/full")
+        .unwrap();
+    let result = Command::new(CLI)
+        .arg(&path)
+        .stdout(Stdio::from(full))
+        .output()
+        .unwrap();
+    fs::remove_file(path).unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("output failed"));
+}

@@ -128,10 +128,31 @@ impl<'a> Interpreter<'a> {
             ("ou", Value::Logical(left), Value::Logical(right)) => {
                 Ok(Value::Logical(left || right))
             }
-            ("=", Value::Chain(left), Value::Chain(right)) => Ok(Value::Logical(left == right)),
-            ("=", left, right) => {
+            (operator @ ("=" | "<>"), Value::Logical(left), Value::Logical(right)) => {
+                Ok(Value::Logical((left == right) == (operator == "=")))
+            }
+            (operator @ ("=" | "<>"), Value::Character(left), Value::Character(right)) => {
+                Ok(Value::Logical((left == right) == (operator == "=")))
+            }
+            (operator @ ("=" | "<>"), Value::Character(character), Value::Chain(text))
+            | (operator @ ("=" | "<>"), Value::Chain(text), Value::Character(character)) => {
+                let mut characters = text.chars();
+                let Some(other) = characters.next() else {
+                    return Err(error());
+                };
+                if characters.next().is_some() {
+                    return Err(error());
+                }
+                Ok(Value::Logical((character == other) == (operator == "=")))
+            }
+            (operator @ ("=" | "<>"), Value::Chain(left), Value::Chain(right)) => {
+                Ok(Value::Logical((left == right) == (operator == "=")))
+            }
+            (operator @ ("=" | "<>"), left, right) => {
                 let ordering = compare_numeric(&left, &right).ok_or_else(error)?;
-                Ok(Value::Logical(ordering == Ordering::Equal))
+                Ok(Value::Logical(
+                    (ordering == Ordering::Equal) == (operator == "="),
+                ))
             }
             ("<" | "<=" | ">" | ">=", left, right) => {
                 let ordering = compare_numeric(&left, &right).ok_or_else(error)?;

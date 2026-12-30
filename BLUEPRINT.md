@@ -4,7 +4,7 @@
 
 Parses Mapler programs, checks the AST, then executes through RuntimeIo with dedicated control-flow, debugging, modules, variables and evaluation handlers. This document describes the current local implementation and the boundaries future changes should preserve. The interpreter remains an independent Rust crate; IDE adapters and cross-interpreter orchestration belong outside this repository.
 
-- Package: `potoo-mapler-interpreter` `0.3.0`
+- Package: `potoo-mapler-interpreter` `0.4.0`
 - License: `GPL-3.0-or-later`
 - Repository: https://github.com/diegopn/potoo-portugol-mapler-interpreter
 - Executable target(s):
@@ -54,6 +54,20 @@ The paths below are the current Rust source inventory. Responsibility is grouped
 
 The library surface and its host traits are defined in `src/lib.rs` and the modules it re-exports. Prefer the existing parse/check/execute entry points and host abstractions when embedding the interpreter. Host implementations may provide input, output, files, graphics, time, randomness, modules or other services only where the current API exposes them. Avoid global process state and keep host effects observable and testable.
 
+Debug events identify the next statement and contain the current global variable values. Mapler modules share these variables and have no separate local declarations. Loop headers report subsequent iterations while stepping, including empty loop bodies. The runtime also polls `should_stop` on loop iterations during normal execution.
+
+## Integer division decision
+
+The [Mapler reference](https://portugol.sourceforge.io/exemplos/operacoes.html) demonstrates exact integer division and real division. It does not specify rounding for a non-exact negative integer quotient. Potoo preserves truncation toward zero for two integer operands: `-5 / 2` yields `-2`. Use a real operand for a real quotient. Keep the behavior documented and covered by a focused regression test.
+
+## Keyword spelling
+
+Mapler keywords and type names accept ASCII case variations. The parser normalizes logical operators and values for evaluation while preserving the spelling of identifiers and string literals. Variable and module names remain case-sensitive. When an undeclared name has one matching spelling, the checker suggests the declared name in its diagnostic. The original examples use lowercase keywords and do not specify case handling, so this is a Potoo project decision. Cover mixed-case keywords and distinct identifiers with regression tests.
+
+## For-loop ranges
+
+The [Mapler reference](https://portugol.sourceforge.io/exemplos/lacos.html) states that a range with a start greater than its end skips the body. Potoo follows this rule even when the step is negative. The reference does not specify negative or zero steps. A zero step is rejected, and a negative step is rejected when the range could execute. The runtime diagnostic explains that an executing loop needs a positive step.
+
 ## Diagnostics and failure behavior
 
 - Syntax and analysis errors should identify the relevant source span or location where the current model supports it.
@@ -86,3 +100,9 @@ Use unit tests for local helpers and integration tests for language-visible beha
 - Keep parser, analyzer, runtime and CLI responsibilities distinct.
 - Keep the crate independently buildable with its declared dependencies; do not add a dependency for work already handled by the standard library without measured need.
 - Keep resource-heavy or nondeterministic host effects behind explicit interfaces and keep tests deterministic.
+
+## Signed operands after binary operators
+
+Potoo requires parentheses around a unary sign immediately following a binary expression operator. For example, use `3 + (-2)` in place of `3 + -2`. A sign at the start of an expression, including an assignment value or a function argument, remains valid where the language supports it. Languages without expression grouping can use a separate variable for the signed value.
+
+This is a Potoo policy where the original reference permits the unparenthesized form. Each interpreter owns its validation and diagnostic.

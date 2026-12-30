@@ -12,6 +12,10 @@ impl<'a> Interpreter<'a> {
             self.stopped = true;
             return Ok(true);
         }
+        self.debug_statement(statement)
+    }
+
+    fn debug_statement(&mut self, statement: &Statement) -> Result<bool, Diagnostic> {
         if self.debugging || self.step_next {
             let pause_reason = Some(if self.step_next {
                 PauseReason::Step
@@ -48,13 +52,21 @@ impl<'a> Interpreter<'a> {
         Ok(false)
     }
 
-    pub(super) fn loop_tick(&mut self, statement: &Statement) -> Result<bool, Diagnostic> {
+    pub(super) fn loop_tick(
+        &mut self,
+        statement: &Statement,
+        revisiting: bool,
+    ) -> Result<bool, Diagnostic> {
         if self.stopped || self.io.should_stop() {
             self.stopped = true;
             return Ok(true);
         }
         self.tick(statement.line, statement.column)?;
-        Ok(false)
+        if revisiting {
+            self.debug_statement(statement)
+        } else {
+            Ok(false)
+        }
     }
 
     fn tick(&mut self, line: usize, column: usize) -> Result<(), Diagnostic> {

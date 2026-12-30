@@ -1,12 +1,32 @@
 //! Rust interpreter for the documented Portugol Mapler dialect.
 
 mod analysis;
+mod completion;
+mod condition_analysis;
+mod editor;
+mod editor_analysis;
+mod index_analysis;
 mod runtime;
 mod syntax;
 
+/// Canonical assignment operator in Mapler source.
+pub const ASSIGNMENT_OPERATOR: &str = "<-";
+
 pub(crate) use analysis::checker;
+pub use completion::declared_identifiers;
+pub use condition_analysis::{ConstantCondition, constant_conditions};
+pub use editor::{EditorToken, EditorTokenKind, editor_tokens};
+pub use editor_analysis::{
+    EditorAnalysis, EditorConstruct, EditorDimension, EditorLine, EditorLineCall, EditorSymbol,
+    editor_analysis,
+};
+pub use index_analysis::{ConstantIndexViolation, constant_index_violations};
 pub(crate) use runtime::interpreter;
 pub use syntax::ast;
+pub use syntax::parser::{
+    EditorCall, EditorExpression, LANGUAGE_KEYWORDS, editor_expression, editor_output_line_break,
+    inspect_call,
+};
 pub(crate) use syntax::{lexer, parser};
 
 use std::fmt;
@@ -165,6 +185,13 @@ pub fn parse_with_options(
     parser::parse(source, options.max_parse_depth, options.max_string_bytes)
 }
 
+/// Completes only the main block or conditionals at EOF for debugger recovery.
+/// Open loops and modules are rejected. The result is parsed strictly before return.
+pub fn complete_debug_prefix(source: &str) -> Option<String> {
+    let options = ExecutionOptions::default();
+    parser::complete_debug_prefix(source, options.max_parse_depth, options.max_string_bytes)
+}
+
 /// Checks declarations, variable use, and documented expression types.
 pub fn check(program: &ast::Program) -> Result<(), Vec<Diagnostic>> {
     checker::check(program)
@@ -187,3 +214,14 @@ pub fn execute_with_options(
         interpreter::Interpreter::new(program, io, options).map_err(|error| vec![error])?;
     interpreter.execute()
 }
+
+pub use editor::{SourceRegion, SourceRegionKind};
+
+/// Returns literal and comment ranges from the native lexer, including
+/// unfinished regions. Returns None when cancelled.
+pub fn editor_regions(source: &str, cancelled: &dyn Fn() -> bool) -> Option<Vec<SourceRegion>> {
+    syntax::lexer::editor_regions(source, cancelled)
+}
+
+mod statement_range;
+pub use statement_range::statement_range;
