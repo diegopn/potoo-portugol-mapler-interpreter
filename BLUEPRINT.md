@@ -4,7 +4,7 @@
 
 Parses Mapler programs, checks the AST, then executes through RuntimeIo with dedicated control-flow, debugging, modules, variables and evaluation handlers. This document describes the current local implementation and the boundaries future changes should preserve. The interpreter remains an independent Rust crate; IDE adapters and cross-interpreter orchestration belong outside this repository.
 
-- Package: `potoo-mapler-interpreter` `0.5.0`
+- Package: `potoo-mapler-interpreter` `0.6.0`
 - License: `GPL-3.0-or-later`
 - Repository: https://github.com/diegopn/potoo-portugol-mapler-interpreter
 - Executable target(s):
