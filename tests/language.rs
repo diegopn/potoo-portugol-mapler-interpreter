@@ -462,3 +462,24 @@ fn nonpositive_steps_are_rejected_when_the_range_could_execute() {
         assert!(io.output.is_empty());
     }
 }
+
+#[test]
+fn writes_literals_and_expressions_in_order_at_the_byte_limit() {
+    let source = r#"variaveis x: inteiro; inicio x <- 7; escrever "ação", x + 1, "!"; fim."#;
+    let mut io = TestIo::default();
+    let options = ExecutionOptions {
+        max_output_bytes: "ação8!\n".len(),
+        ..ExecutionOptions::default()
+    };
+    execute_with_options(source, &mut io, options).unwrap();
+    assert_eq!(io.output, "ação8!\n");
+
+    let mut io = TestIo::default();
+    let options = ExecutionOptions {
+        max_output_bytes: "ação8!\n".len() - 1,
+        ..ExecutionOptions::default()
+    };
+    let errors = execute_with_options(source, &mut io, options).unwrap_err();
+    assert!(errors[0].message.contains("saída excedeu"));
+    assert!(io.output.is_empty());
+}

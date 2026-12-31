@@ -95,7 +95,37 @@ fn repeated_writes_reuse_the_line_buffer() {
     result.expect("repeated writes should execute");
     let allocation_count = ALLOCATION_COUNT.load(Ordering::Relaxed);
     assert!(
-        allocation_count < 15_000,
+        allocation_count < 1_000,
         "10,000 writes allocated {allocation_count} times"
     );
+}
+
+#[test]
+fn region_scanning_does_not_store_tokens_for_each_word() {
+    let _guard = TEST_LOCK
+        .lock()
+        .expect("performance tests should serialize");
+    let source = "valor <- valor + 1; // comentário\n".repeat(20_000);
+    ALLOCATION_COUNT.store(0, Ordering::Relaxed);
+    TRACK_ALLOCATIONS.store(true, Ordering::Relaxed);
+    let regions = potoo_mapler_interpreter::editor_regions(&source, &|| false);
+    TRACK_ALLOCATIONS.store(false, Ordering::Relaxed);
+    assert_eq!(regions.unwrap().len(), 20_000);
+    let allocations = ALLOCATION_COUNT.load(Ordering::Relaxed);
+    assert!(allocations < 1_000);
+}
+
+#[test]
+fn editor_tokens_do_not_allocate_for_each_word_or_literal() {
+    let _guard = TEST_LOCK
+        .lock()
+        .expect("performance tests should serialize");
+    let source = "valor <- escrever \"ação\"; // comentário\n".repeat(20_000);
+    ALLOCATION_COUNT.store(0, Ordering::Relaxed);
+    TRACK_ALLOCATIONS.store(true, Ordering::Relaxed);
+    let tokens = potoo_mapler_interpreter::editor_tokens(&source, &|| false);
+    TRACK_ALLOCATIONS.store(false, Ordering::Relaxed);
+    assert_eq!(tokens.unwrap().len(), 40_000);
+    let allocations = ALLOCATION_COUNT.load(Ordering::Relaxed);
+    assert!(allocations < 1_000);
 }

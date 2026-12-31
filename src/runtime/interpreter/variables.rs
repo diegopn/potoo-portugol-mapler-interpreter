@@ -70,13 +70,11 @@ impl<'a> Interpreter<'a> {
         &mut self,
         target: &Expression,
     ) -> Result<(String, DataType), Diagnostic> {
-        let name = match &target.kind {
-            ExpressionKind::Identifier(name) => name.clone(),
+        let (name, index) = match &target.kind {
+            ExpressionKind::Identifier(name) => (name.as_str(), None),
             ExpressionKind::Index { name, index } => {
                 let value = self.expression(index)?;
-                let index = self.integer(value, target)?;
-                let _ = self.slot_index(name, Some(index), target)?;
-                name.clone()
+                (name.as_str(), Some(self.integer(value, target)?))
             }
             _ => {
                 return Err(runtime_error(
@@ -88,8 +86,11 @@ impl<'a> Interpreter<'a> {
         };
         let state = self
             .variables
-            .get(&name)
+            .get(name)
             .ok_or_else(|| runtime_error(target.line, target.column, "variável não declarada"))?;
+        if index.is_some() {
+            Self::slot_index(state, index, target)?;
+        }
         if state.declaration.vector.is_some()
             && matches!(target.kind, ExpressionKind::Identifier(_))
         {
@@ -106,15 +107,15 @@ impl<'a> Interpreter<'a> {
             Type::Chain => DataType::Chain,
             Type::Character => DataType::Character,
         };
-        Ok((name, data_type))
+        Ok((name.to_owned(), data_type))
     }
 
     pub(super) fn assign(&mut self, target: &Expression, value: Value) -> Result<(), Diagnostic> {
         let (name, index) = match &target.kind {
-            ExpressionKind::Identifier(name) => (name.clone(), None),
+            ExpressionKind::Identifier(name) => (name.as_str(), None),
             ExpressionKind::Index { name, index } => {
                 let value = self.expression(index)?;
-                (name.clone(), Some(self.integer(value, target)?))
+                (name.as_str(), Some(self.integer(value, target)?))
             }
             _ => {
                 return Err(runtime_error(
@@ -124,11 +125,11 @@ impl<'a> Interpreter<'a> {
                 ));
             }
         };
-        let slot = self.slot_index(&name, index, target)?;
         let state = self
             .variables
-            .get_mut(&name)
+            .get_mut(name)
             .ok_or_else(|| runtime_error(target.line, target.column, "variável não declarada"))?;
+        let slot = Self::slot_index(state, index, target)?;
         let value = match (state.declaration.data_type, value) {
             (Type::Character, Value::Chain(text)) => {
                 let mut characters = text.chars();
@@ -191,10 +192,13 @@ impl<'a> Interpreter<'a> {
         index: Option<i64>,
         expression: &Expression,
     ) -> Result<Value, Diagnostic> {
-        let slot = self.slot_index(name, index, expression)?;
-        self.variables
-            .get(name)
-            .and_then(|state| state.values.get(slot))
+        let state = self.variables.get(name).ok_or_else(|| {
+            runtime_error(expression.line, expression.column, "variável não declarada")
+        })?;
+        let slot = Self::slot_index(state, index, expression)?;
+        state
+            .values
+            .get(slot)
             .and_then(Clone::clone)
             .ok_or_else(|| {
                 runtime_error(
@@ -205,15 +209,11 @@ impl<'a> Interpreter<'a> {
             })
     }
 
-    pub(super) fn slot_index(
-        &self,
-        name: &str,
+    fn slot_index(
+        state: &VariableState,
         index: Option<i64>,
         expression: &Expression,
     ) -> Result<usize, Diagnostic> {
-        let state = self.variables.get(name).ok_or_else(|| {
-            runtime_error(expression.line, expression.column, "variável não declarada")
-        })?;
         match (state.declaration.vector, index) {
             (None, None) => Ok(0),
             (None, Some(_)) => Err(runtime_error(

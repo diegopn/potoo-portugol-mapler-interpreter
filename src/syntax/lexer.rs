@@ -143,34 +143,52 @@ impl Lexer<'_> {
                 Err(_) if recover => continue,
                 Err(error) => return Err(error),
             };
+            if self.regions.is_none()
+                && (self.cancelled.is_none()
+                    || matches!(
+                        &kind,
+                        TokenKind::Word(_)
+                            | TokenKind::Integer(_)
+                            | TokenKind::IntegerMinMagnitude
+                            | TokenKind::Real(_)
+                    ))
+            {
+                tokens.push(Token {
+                    kind,
+                    line,
+                    column,
+                    start,
+                    end: self.index,
+                });
+            }
+        }
+        if self.regions.is_none() && self.cancelled.is_none() {
             tokens.push(Token {
-                kind,
-                line,
-                column,
-                start,
+                kind: TokenKind::End,
+                line: self.line,
+                column: self.column,
+                start: self.index,
                 end: self.index,
             });
         }
-        tokens.push(Token {
-            kind: TokenKind::End,
-            line: self.line,
-            column: self.column,
-            start: self.index,
-            end: self.index,
-        });
         Ok(tokens)
     }
 
     fn word(&mut self) -> TokenKind {
-        let mut word = String::new();
+        let start = self.index;
         while !self.cancelled()
             && self
                 .peek()
                 .is_some_and(|character| character.is_alphanumeric() || character == '_')
         {
-            word.push(self.advance().unwrap_or_default());
+            self.advance();
         }
-        TokenKind::Word(word)
+        // Editor scans use source ranges instead of owned words.
+        TokenKind::Word(if self.regions.is_some() || self.cancelled.is_some() {
+            String::new()
+        } else {
+            self.source[start..self.index].to_owned()
+        })
     }
 
     fn number(&mut self, line: usize, column: usize) -> Result<TokenKind, Diagnostic> {
@@ -269,7 +287,9 @@ impl Lexer<'_> {
                         ));
                     }
                     self.advance();
-                    value.push(character);
+                    if self.regions.is_none() && self.cancelled.is_none() {
+                        value.push(character);
+                    }
                 }
             }
         }
