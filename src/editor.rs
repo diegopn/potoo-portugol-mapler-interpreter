@@ -90,14 +90,17 @@ pub fn editor_tokens(source: &str, cancelled: &dyn Fn() -> bool) -> Option<Vec<E
             return None;
         }
         let kind = match token.kind {
-            TokenKind::Word(word)
+            TokenKind::Word(_) => {
+                let word = source.get(token.start..token.end)?;
                 if crate::LANGUAGE_KEYWORDS
                     .iter()
-                    .any(|keyword| keyword.eq_ignore_ascii_case(&word)) =>
-            {
-                EditorTokenKind::Keyword
+                    .any(|keyword| keyword.eq_ignore_ascii_case(word))
+                {
+                    EditorTokenKind::Keyword
+                } else {
+                    EditorTokenKind::Identifier
+                }
             }
-            TokenKind::Word(_) => EditorTokenKind::Identifier,
             TokenKind::Integer(_) | TokenKind::IntegerMinMagnitude | TokenKind::Real(_) => {
                 EditorTokenKind::Number
             }

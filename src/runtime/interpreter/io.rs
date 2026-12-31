@@ -1,6 +1,6 @@
 use super::*;
 use crate::InputPrompt;
-use crate::ast::{Expression, Statement};
+use crate::ast::{Expression, ExpressionKind, Statement};
 
 impl<'a> Interpreter<'a> {
     pub(super) fn write_statement(
@@ -11,8 +11,16 @@ impl<'a> Interpreter<'a> {
         let mut line = std::mem::take(&mut self.output_line);
         line.clear();
         for expression in expressions {
-            let value = self.expression(expression)?;
-            let text = value.display();
+            let value;
+            let display;
+            let text = match &expression.kind {
+                ExpressionKind::String(text) => text.as_str(),
+                _ => {
+                    value = self.expression(expression)?;
+                    display = value.display();
+                    display.as_ref()
+                }
+            };
             let output_limit_error = || {
                 runtime_error(
                     statement.line,
@@ -32,7 +40,7 @@ impl<'a> Interpreter<'a> {
             if output_bytes > self.options.max_output_bytes {
                 return Err(output_limit_error());
             }
-            line.push_str(&text);
+            line.push_str(text);
         }
         line.push('\n');
         let result = self.write(&line, statement.line, statement.column);
